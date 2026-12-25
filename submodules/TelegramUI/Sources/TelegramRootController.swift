@@ -204,107 +204,121 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     }
     
     public func addRootControllers(showCallsTab: Bool, showNewsTab: Bool) {
-        let tabBarController = TabBarControllerImpl(theme: self.presentationData.theme, strings: self.presentationData.strings)
-        tabBarController.navigationPresentation = .master
-        // The server's killswitch for swipes between tabs: any value turns them off, from the next swipe on.
-        tabBarController.swipesBetweenTabsDisabled = { [weak self] in
-            guard let self else {
-                return false
-            }
-            return self.context.getAppConfigValue("ios_killswitch_disable_tab_swipe") != nil
+    let tabBarController = TabBarControllerImpl(theme: self.presentationData.theme, strings: self.presentationData.strings)
+    tabBarController.navigationPresentation = .master
+    // The server's killswitch for swipes between tabs: any value turns them off, from the next swipe on.
+    tabBarController.swipesBetweenTabsDisabled = { [weak self] in
+        guard let self else {
+            return false
         }
-        let chatListController = self.context.sharedContext.makeChatListController(context: self.context, location: .chatList(groupId: .root), controlsHistoryPreload: true, hideNetworkActivityStatus: false, previewing: false, enableDebugActions: !GlobalExperimentalSettings.isAppStoreBuild, isSideList: false)
-        if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
-            chatListController.tabBarItem.badgeValue = sharedContext.switchingData.chatListBadge
-            chatListController.tabBarItem.accessibilityValue = sharedContext.switchingData.chatListBadgeAccessibilityValue
-        }
-        let callListController = CallListController(context: self.context, mode: .tab)
-        // Created even when hidden, like the calls tab: `updateRootControllers` shows and hides it.
-        let newsController = NewsScreen(context: self.context)
-        
-        var controllers: [ViewController] = []
-        
-        let contactsController = ContactsController(context: self.context)
-        contactsController.switchToChatsController = {  [weak self] in
-            self?.openChatsController(activateSearch: false)
-        }
-        if !showNewsTab {
-            controllers.append(contactsController)
-        }
-        
-        if showCallsTab {
-            controllers.append(callListController)
-        }
-        if showNewsTab {
-            controllers.append(newsController)
-        }
-        controllers.append(chatListController)
-        
-        var restoreSettignsController: (ViewController & SettingsController)?
-        if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
-            restoreSettignsController = sharedContext.switchingData.settingsController
-        }
-        restoreSettignsController?.updateContext(context: self.context)
-        if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
-            sharedContext.switchingData = (nil, nil, nil, nil)
-        }
-        
-        // Settings v2 (`SettingsScreen`) when the process latched it (`SharedAccountContextImpl.latchSettingsV2`), else
-        // today's tab.
-        let accountSettingsController: PeerInfoScreen
-        if (self.context.sharedContext as? SharedAccountContextImpl)?.settingsV2Enabled == true {
-            let settingsScreen = SettingsScreen(context: self.context)
-            settingsScreen.parentController = self
-            accountSettingsController = settingsScreen
-        } else {
-            let peerInfoScreen = PeerInfoScreenImpl(context: self.context, updatedPresentationData: nil, peerId: self.context.account.peerId, avatarInitiallyExpanded: false, isOpenedFromChat: false, reactionSourceMessageId: nil, callMessages: [], isSettings: true)
-            peerInfoScreen.parentController = self
-            accountSettingsController = peerInfoScreen
-        }
-        accountSettingsController.tabBarItemDebugTapAction = { [weak self] in
-            guard let strongSelf = self else {
-                return
-            }
-            strongSelf.pushViewController(debugController(sharedContext: strongSelf.context.sharedContext, context: strongSelf.context))
-        }
-        controllers.append(accountSettingsController)
-                
-        let chatsIndex = controllers.firstIndex(where: { $0 === chatListController }) ?? 0
-        tabBarController.setControllers(controllers, selectedIndex: restoreSettignsController != nil ? (controllers.count - 1) : chatsIndex)
-        
-        self.contactsController = contactsController
-        self.callListController = callListController
-        self.newsController = newsController
-        self.chatListController = chatListController
-        self.accountSettingsController = accountSettingsController
-        self.rootTabController = tabBarController
-        self.pushViewController(tabBarController, animated: false)
+        return self.context.getAppConfigValue("ios_killswitch_disable_tab_swipe") != nil
     }
-        
-    public func updateRootControllers(showCallsTab: Bool, showNewsTab: Bool) {
-        guard let rootTabController = self.rootTabController as? TabBarControllerImpl else {
+    let chatListController = self.context.sharedContext.makeChatListController(context: self.context, location: .chatList(groupId: .root), controlsHistoryPreload: true, hideNetworkActivityStatus: false, previewing: false, enableDebugActions: !GlobalExperimentalSettings.isAppStoreBuild, isSideList: false)
+    if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
+        chatListController.tabBarItem.badgeValue = sharedContext.switchingData.chatListBadge
+        chatListController.tabBarItem.accessibilityValue = sharedContext.switchingData.chatListBadgeAccessibilityValue
+    }
+    let callListController = CallListController(context: self.context, mode: .tab)
+    // Created even when hidden, like the calls tab: `updateRootControllers` shows and hides it.
+    let newsController = NewsScreen(context: self.context)
+    
+    var controllers: [ViewController] = []
+    
+    let contactsController = ContactsController(context: self.context)
+    contactsController.switchToChatsController = {  [weak self] in
+        self?.openChatsController(activateSearch: false)
+    }
+    if !showNewsTab {
+        controllers.append(contactsController)
+    }
+    
+    if showCallsTab {
+        controllers.append(callListController)
+    }
+    if showNewsTab {
+        controllers.append(newsController)
+    }
+    controllers.append(chatListController)
+    
+    var restoreSettignsController: (ViewController & SettingsController)?
+    if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
+        restoreSettignsController = sharedContext.switchingData.settingsController
+    }
+    restoreSettignsController?.updateContext(context: self.context)
+    if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
+        sharedContext.switchingData = (nil, nil, nil, nil)
+    }
+    
+    // Settings v2 (`SettingsScreen`) when the process latched it (`SharedAccountContextImpl.latchSettingsV2`), else
+    // today's tab.
+    let accountSettingsController: PeerInfoScreen
+    if (self.context.sharedContext as? SharedAccountContextImpl)?.settingsV2Enabled == true {
+        let settingsScreen = SettingsScreen(context: self.context)
+        settingsScreen.parentController = self
+        accountSettingsController = settingsScreen
+    } else {
+        let peerInfoScreen = PeerInfoScreenImpl(context: self.context, updatedPresentationData: nil, peerId: self.context.account.peerId, avatarInitiallyExpanded: false, isOpenedFromChat: false, reactionSourceMessageId: nil, callMessages: [], isSettings: true)
+        peerInfoScreen.parentController = self
+        accountSettingsController = peerInfoScreen
+    }
+    accountSettingsController.tabBarItemDebugTapAction = { [weak self] in
+        guard let strongSelf = self else {
             return
         }
-        var controllers: [ViewController] = []
-        if !showNewsTab {
-            controllers.append(self.contactsController!)
-        }
-        if showCallsTab {
-            controllers.append(self.callListController!)
-        }
-        if showNewsTab, let newsController = self.newsController {
-            controllers.append(newsController)
-        }
-        controllers.append(self.chatListController!)
-        controllers.append(self.accountSettingsController!)
-
-        // A removed selected tab would otherwise fall back to index 0 (Contacts): select Chats instead.
-        var selectedIndex: Int?
-        if let currentController = rootTabController.currentController, !controllers.contains(where: { $0 === currentController }) {
-            selectedIndex = controllers.firstIndex(where: { $0 === self.chatListController })
-        }
-        rootTabController.setControllers(controllers, selectedIndex: selectedIndex)
+        strongSelf.pushViewController(debugController(sharedContext: strongSelf.context.sharedContext, context: strongSelf.context))
     }
+    controllers.append(accountSettingsController)
+    
+    // Добавляем HushGram
+    let hushGramController = HushGramController(context: self.context)
+    hushGramController.tabBarItem.title = "Hush"
+    hushGramController.tabBarItem.image = UIImage(systemName: "lock.fill")
+    hushGramController.tabBarItem.selectedImage = UIImage(systemName: "lock.fill")
+    controllers.append(hushGramController)
+            
+    let chatsIndex = controllers.firstIndex(where: { $0 === chatListController }) ?? 0
+    tabBarController.setControllers(controllers, selectedIndex: restoreSettignsController != nil ? (controllers.count - 1) : chatsIndex)
+    
+    self.contactsController = contactsController
+    self.callListController = callListController
+    self.newsController = newsController
+    self.chatListController = chatListController
+    self.accountSettingsController = accountSettingsController
+    self.rootTabController = tabBarController
+    self.pushViewController(tabBarController, animated: false)
+}
+        
+    public func updateRootControllers(showCallsTab: Bool, showNewsTab: Bool) {
+    guard let rootTabController = self.rootTabController as? TabBarControllerImpl else {
+        return
+    }
+    var controllers: [ViewController] = []
+    if !showNewsTab {
+        controllers.append(self.contactsController!)
+    }
+    if showCallsTab {
+        controllers.append(self.callListController!)
+    }
+    if showNewsTab, let newsController = self.newsController {
+        controllers.append(newsController)
+    }
+    controllers.append(self.chatListController!)
+    controllers.append(self.accountSettingsController!)
+    
+    // Добавляем HushGram
+    let hushGramController = HushGramController(context: self.context)
+    hushGramController.tabBarItem.title = "Hush"
+    hushGramController.tabBarItem.image = UIImage(systemName: "lock.fill")
+    hushGramController.tabBarItem.selectedImage = UIImage(systemName: "lock.fill")
+    controllers.append(hushGramController)
+
+    // A removed selected tab would otherwise fall back to index 0 (Contacts): select Chats instead.
+    var selectedIndex: Int?
+    if let currentController = rootTabController.currentController, !controllers.contains(where: { $0 === currentController }) {
+        selectedIndex = controllers.firstIndex(where: { $0 === self.chatListController })
+    }
+    rootTabController.setControllers(controllers, selectedIndex: selectedIndex)
+}
     
     public func openChatsController(activateSearch: Bool, filter: ChatListSearchFilter = .chats, query: String? = nil) {
         guard let rootTabController = self.rootTabController else {
